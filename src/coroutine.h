@@ -92,4 +92,17 @@ class Coroutine {
 		 * Returns the size this Coroutine takes up in the heap.
 		 */
 		size_t size() const;
+
+		/**
+		 * Returns the coroutine running on the calling thread, or NULL if none has been created for
+		 * it yet. Unlike current() it never allocates, so the crash handler can call it.
+		 */
+		static Coroutine* current_if_exists();
+
+		/**
+		 * Fills in this fiber's usable stack range [low, high) and the size of the inaccessible guard
+		 * region directly below `low`. Returns false for the original thread, which has no fiber
+		 * stack of its own.
+		 */
+		bool stack_bounds(char** low, char** high, size_t* guard) const;
 };

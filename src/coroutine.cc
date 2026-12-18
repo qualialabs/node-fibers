@@ -1,8 +1,10 @@
 #include "coroutine.h"
+#include "crash_handler.h"
 #include "v8-version.h"
 #include <assert.h>
 #ifndef WINDOWS
 #include <pthread.h>
+#include <unistd.h>
 #else
 #include <windows.h>
 #include <intrin.h>
@@ -176,6 +178,9 @@ size_t Coroutine::coroutines_created() {
 void Coroutine::trampoline(void* that) {
 #ifdef CORO_PTHREAD
 	pthread_setspecific(coro_thread_key, that);
+	// Each fiber is its own thread here, and a fiber that overflows its stack can only be reported
+	// if the signal handler has somewhere else to run.
+	crash_handler::init_thread();
 #endif
 #ifdef CORO_FIBER
 	// I can't figure out how to get the precise base of the stack in Windows. Since CreateFiber
@@ -327,4 +332,26 @@ void* Coroutine::bottom() const {
 
 size_t Coroutine::size() const {
 	return sizeof(Coroutine) + stack_size * sizeof(void*);
+}
+
+Coroutine* Coroutine::current_if_exists() {
+	return static_cast<Coroutine*>(pthread_getspecific(coro_thread_key));
+}
+
+bool Coroutine::stack_bounds(char** low, char** high, size_t* guard) const {
+#if defined(CORO_FIBER) || defined(WINDOWS)
+	return false;
+#else
+	if (!stack.sptr) {
+		return false;
+	}
+	*low = static_cast<char*>(stack.sptr);
+	*high = *low + stack.ssze;
+#ifdef CORO_GUARDPAGES
+	*guard = CORO_GUARDPAGES * static_cast<size_t>(sysconf(_SC_PAGESIZE));
+#else
+	*guard = 0;
+#endif
+	return true;
+#endif
 }
