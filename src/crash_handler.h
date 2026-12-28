@@ -3,7 +3,7 @@
 /**
  * Fatal signal reporter (Linux only; a no-op elsewhere).
  *
- * Node prints nothing when a native fault (SIGSEGV, SIGBUS, SIGILL, SIGFPE) kills the process, so
+ * Node prints nothing when a native fault (SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGTRAP) kills the process, so
  * the logs only show the shell's "Segmentation fault". This handler writes what is known at the
  * moment of the crash before the process dies:
  *

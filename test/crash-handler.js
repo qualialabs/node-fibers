@@ -35,16 +35,17 @@ function reportLine(result) {
 	return lines.length === 1 ? JSON.parse(lines[0]) : null;
 }
 
-function expectReport(name, result, check) {
-	if (result.signal !== 'SIGSEGV') {
-		fail(name + ': expected the process to die from SIGSEGV', result);
+function expectReport(name, result, check, signal) {
+	signal = signal || 'SIGSEGV';
+	if (result.signal !== signal) {
+		fail(name + ': expected the process to die from ' + signal, result);
 	}
-	if (result.stderr.indexOf('fibers crash handler: fatal signal SIGSEGV') === -1 ||
+	if (result.stderr.indexOf('fibers crash handler: fatal signal ' + signal) === -1 ||
 			result.stderr.indexOf('==== end of fibers crash report') === -1) {
 		fail(name + ': expected a text report on stderr', result);
 	}
 	var report = reportLine(result);
-	if (!report || report.level !== 'fatal' || report.details.signal !== 'SIGSEGV' ||
+	if (!report || report.level !== 'fatal' || report.details.signal !== signal ||
 			!Array.isArray(report.details.frames) || report.details.frames.length === 0) {
 		fail(name + ': expected one JSON report line on stdout', result);
 	}
@@ -62,6 +63,9 @@ expectReport('kill', run(['-e', killScript]), function(report) {
 		fail('kill: expected code SI_USER, got ' + report.details.code, { stdout: '', stderr: '' });
 	}
 });
+
+// SIGTRAP is what __builtin_trap() raises on arm64.
+expectReport('trap', run(['-e', killScript.replace('SIGSEGV', 'SIGTRAP')]), null, 'SIGTRAP');
 
 // 2. FIBERS_CRASH_HANDLER=0 turns it off: same death, no report.
 var disabled = run(['-e', killScript], { FIBERS_CRASH_HANDLER: '0' });

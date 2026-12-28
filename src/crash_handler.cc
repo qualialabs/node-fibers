@@ -29,7 +29,7 @@ void crash_handler::init_thread() {}
 
 namespace {
 
-const int kSignals[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE };
+const int kSignals[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGTRAP };
 const size_t kSignalCount = sizeof(kSignals) / sizeof(kSignals[0]);
 struct sigaction old_actions[kSignalCount];
 
@@ -140,6 +140,7 @@ const char* signal_name(int sig) {
 		case SIGBUS: return "SIGBUS";
 		case SIGILL: return "SIGILL";
 		case SIGFPE: return "SIGFPE";
+		case SIGTRAP: return "SIGTRAP";
 		default: return "unknown";
 	}
 }
@@ -171,6 +172,11 @@ const char* code_name(int sig, int code) {
 		switch (code) {
 			case FPE_INTDIV: return "FPE_INTDIV";
 			case FPE_INTOVF: return "FPE_INTOVF";
+		}
+	} else if (sig == SIGTRAP) {
+		switch (code) {
+			case TRAP_BRKPT: return "TRAP_BRKPT";
+			case TRAP_TRACE: return "TRAP_TRACE";
 		}
 	}
 	return "other";
@@ -331,10 +337,11 @@ void restore_previous(int sig) {
 
 // Delivers `sig` again under the previous disposition. A fault raised by the kernel repeats as
 // soon as the handler returns, which keeps the faulting frame on top in the core dump. A signal
-// sent with kill() or raise() does not, so send it again; it stays blocked until we return.
+// sent with kill() or raise() does not, so send it again; it stays blocked until we return. Nor does
+// a trap on x64, where int3 leaves the pc after the instruction and returning would run past it.
 void redeliver(int sig, siginfo_t* info) {
 	restore_previous(sig);
-	if (info->si_code <= 0) {
+	if (info->si_code <= 0 || sig == SIGTRAP) {
 		raise(sig);
 	}
 }
