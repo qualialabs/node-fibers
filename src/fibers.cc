@@ -1,4 +1,5 @@
 #include "coroutine.h"
+#include "crash_handler.h"
 #include "v8-version.h"
 #include <assert.h>
 #include <node.h>
@@ -1207,6 +1208,7 @@ void init(Local<Object> target) {
 	did_init = true;
 	uni::HandleScope scope(isolate);
 	Coroutine::init(isolate);
+	crash_handler::install();
 	Fiber::Init(target);
 	// Stack size in pointer-sized words: 1.25 MiB on 64-bit. The extra 256 KiB over the old 1 MiB
 	// pays for the 192 KiB native reserve below V8's limit, so JS recursion depth stays the same.

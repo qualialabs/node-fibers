@@ -23,9 +23,11 @@
 			'sources': [
 				'src/fibers.cc',
 				'src/coroutine.cc',
+				'src/crash_handler.cc',
 				'src/libcoro/coro.c',
 				# Rebuild on header changes
 				'src/coroutine.h',
+				'src/crash_handler.h',
 				'src/libcoro/coro.h',
 			],
 			'cflags!': ['-ansi'],
