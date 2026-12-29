@@ -11,6 +11,7 @@ void crash_handler::init_thread() {}
 #include <atomic>
 #include <dlfcn.h>
 #include <execinfo.h>
+#include <fcntl.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdint.h>
@@ -50,6 +51,15 @@ wasm_trap_handler_t try_handle_wasm_trap = NULL;
 
 // Thread id of the thread writing a report, 0 if none.
 std::atomic<pid_t> reporter(0);
+
+// libuv makes stdio pipes non-blocking. If one is full, write() would fail with EAGAIN and drop the
+// report, so wait for the reader instead; the alarm bounds the wait.
+void make_blocking(int fd) {
+	int flags = fcntl(fd, F_GETFL);
+	if (flags != -1 && (flags & O_NONBLOCK)) {
+		fcntl(fd, F_SETFL, flags & ~O_NONBLOCK);
+	}
+}
 
 pid_t current_tid() {
 	return static_cast<pid_t>(syscall(SYS_gettid));
@@ -367,6 +377,8 @@ void handle_fatal_signal(int sig, siginfo_t* info, void* context) {
 	}
 
 	alarm(kReportTimeoutSeconds);
+	make_blocking(STDERR_FILENO);
+	make_blocking(STDOUT_FILENO);
 	ThreadInfo thread;
 	describe_thread(info, &thread);
 	int frame_count = backtrace(frames, kMaxFrames);

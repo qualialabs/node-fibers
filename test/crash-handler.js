@@ -67,6 +67,20 @@ expectReport('kill', run(['-e', killScript]), function(report) {
 // SIGTRAP is what __builtin_trap() raises on arm64.
 expectReport('trap', run(['-e', killScript.replace('SIGSEGV', 'SIGTRAP')]), null, 'SIGTRAP');
 
+// The report must survive a log reader that is behind: libuv makes the stdout pipe non-blocking, so
+// with a full pipe a plain write() fails with EAGAIN. Goes through sh to get a real pipe.
+var backedUpScript = "process.stdout.write('x'.repeat(400000));" + killScript;
+var backedUp = spawnSync('sh', ['-c', '"$0" -e "$1" | (sleep 1; cat)', process.execPath, backedUpScript],
+	{ encoding: 'utf8' });
+var backedUpReport = backedUp.stdout.slice(backedUp.stdout.indexOf('{"level":"fatal"'));
+if (backedUpReport.indexOf('"fibers::crash-handler"') === -1 || backedUpReport.slice(-4) !== ']}}\n') {
+	fail('backed up stdout: expected a complete JSON report', {
+		status: backedUp.status, signal: backedUp.signal, stderr: backedUp.stderr,
+		stdout: '(' + backedUp.stdout.length + ' bytes) ...' + backedUp.stdout.slice(-200),
+	});
+}
+JSON.parse(backedUpReport);
+
 // 2. FIBERS_CRASH_HANDLER=0 turns it off: same death, no report.
 var disabled = run(['-e', killScript], { FIBERS_CRASH_HANDLER: '0' });
 if (disabled.signal !== 'SIGSEGV' || disabled.stderr.indexOf('fibers crash handler') !== -1 ||
